@@ -48,6 +48,7 @@ inductive_models = {
 # **Deep Learning Models (Require Training)**
 deep_models = {
     "TCCM": "FMAD.FlowMatchingAD",
+    "TCCMXGBoost": "FMAD.FlowMatchingXGBoost",
     "VAE": "pyod.models.vae",
     "SO_GAAL": "pyod.models.so_gaal",
     "MO_GAAL": "pyod.models.mo_gaal",
@@ -101,15 +102,23 @@ if __name__ == "__main__":
             
             # print(filename)
             # Splitting filename into meaningful categories
-            parts = filename.split("-")
-            if "31_satimage-2" in filename:
-                dataset_name = parts[0] + "-" + parts[1]
-                model_name = parts[2]
-                random_seed = int(parts[3].replace(".npz", ""))
+            name = filename[:-4]  # remove ".npz"
+            parts = name.split("-")
+            
+            # 1) seed = dernier morceau (toujours)
+            seed_str = parts[-1]
+            if not seed_str.isdigit():
+                # fichiers sans seed numérique -> on ignore
+                continue
+            random_seed = int(seed_str)
+            
+            # 2) dataset : cas satimage-2
+            if len(parts) >= 4 and parts[0] == "31_satimage" and parts[1] == "2":
+                dataset_name = parts[0] + "-" + parts[1]     # "31_satimage-2"
+                model_name = "-".join(parts[2:-1])           # supporte DTE-*
             else:
-                dataset_name = parts[0]  # e.g., "1_ALOI", "3_backdoor", etc.
-                model_name = parts[1]  # Extract model name
-                random_seed = int(parts[2].replace(".npz", ""))  # Extract model name
+                dataset_name = parts[0]
+                model_name = "-".join(parts[1:-1])           # supporte DTE-*, AE1SVM, etc.
             if model_name not in ALL_MODELS:
                 continue
             # if dataset_name not in DATASETS[split]:

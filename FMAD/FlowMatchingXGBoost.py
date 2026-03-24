@@ -2,6 +2,9 @@ import numpy as np
 import xgboost as xgb
 from typing import List
 import math
+import os
+
+n_cpus = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
 
 
 class SinusoidalTimeEmbeddingNumpy:
@@ -32,8 +35,8 @@ class FlowMatchingXGBoost:
     Instead of using a single MLP, uses one XGBoost regressor per output dimension.
     """
     def __init__(self, input_dim: int, time_embed_dim: int = 128,
-                 n_estimators: int = 100, max_depth: int = 6,
-                 learning_rate: float = 0.1, subsample: float = 0.8,
+                 n_estimators: int = 800, max_depth: int = 6,
+                 learning_rate: float = 0.05, subsample: float = 0.8,
                  colsample_bytree: float = 0.8, random_state: int = 42):
         """
         Args:
@@ -60,7 +63,8 @@ class FlowMatchingXGBoost:
             'random_state': random_state,
             'objective': 'reg:squarederror',
             'tree_method': 'hist',
-            'verbosity': 0
+            'verbosity': 0,
+            'n_jobs': n_cpus
         }
 
         # One XGBoost regressor per output dimension
@@ -79,7 +83,7 @@ class FlowMatchingXGBoost:
         t_emb = self.time_embedding(t)  # [N, time_embed_dim]
         return np.concatenate([x, t_emb], axis=1)  # [N, input_dim + time_embed_dim]
 
-    def fit(self, X_train: np.ndarray, epochs: int = 1, batch_size: int = 64):
+    def fit(self, X_train: np.ndarray, epochs: int = 100, batch_size: int = 64):
         """
         Train the XGBoost-based flow matching model.
 
@@ -143,8 +147,8 @@ class TCCMXGBoost:
     Scikit-learn style API for anomaly detection.
     """
     def __init__(self, n_features: int, epochs: int = 100,
-                 learning_rate: float = 0.1, batch_size: int = 64,
-                 n_estimators: int = 100, max_depth: int = 6,
+                 learning_rate: float = 0.05, batch_size: int = 64,
+                 n_estimators: int = 800, max_depth: int = 6,
                  subsample: float = 0.8, colsample_bytree: float = 0.8,
                  random_state: int = 42):
         """
@@ -228,10 +232,10 @@ def determine_TCCM_XGBoost_hyperparameters(dataset_name_raw: str) -> dict:
 
     # Default parameters
     params = {
-        'epochs': 10,  # How many times to resample data with different t values
-        'learning_rate': 0.1,
+        'epochs': 100,  # How many times to resample data with different t values
+        'learning_rate': 0.05,
         'batch_size': 64,  # Not used but kept for API compatibility
-        'n_estimators': 100,
+        'n_estimators': 800,
         'max_depth': 6,
         'subsample': 0.8,
         'colsample_bytree': 0.8
@@ -250,18 +254,18 @@ def determine_TCCM_XGBoost_hyperparameters(dataset_name_raw: str) -> dict:
     high_dim_datasets = ['mnist', 'speech', 'backdoor', 'census']
 
     if any(ds in dataset_name for ds in small_datasets):
-        params['epochs'] = 20
-        params['n_estimators'] = 200
+        params['epochs'] = 100
+        params['n_estimators'] = 800
         params['learning_rate'] = 0.05
         params['max_depth'] = 4
     elif any(ds in dataset_name for ds in large_datasets):
-        params['epochs'] = 5
-        params['n_estimators'] = 50
-        params['learning_rate'] = 0.2
+        params['epochs'] = 50
+        params['n_estimators'] = 400
+        params['learning_rate'] = 0.1
         params['max_depth'] = 6
     elif any(ds in dataset_name for ds in high_dim_datasets):
-        params['epochs'] = 10
-        params['n_estimators'] = 100
+        params['epochs'] = 100
+        params['n_estimators'] = 400
         params['learning_rate'] = 0.1
         params['max_depth'] = 8
 

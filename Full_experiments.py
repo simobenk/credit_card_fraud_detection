@@ -1,6 +1,7 @@
 import os
-os.environ["OMP_NUM_THREADS"] = "1"
-os.environ["MKL_NUM_THREADS"] = "1"
+n_cpus = int(os.environ.get("SLURM_CPUS_PER_TASK", 1))
+os.environ["OMP_NUM_THREADS"] = str(n_cpus)
+os.environ["MKL_NUM_THREADS"] = str(n_cpus)
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 import warnings
 # **Suppress all warnings**
@@ -47,6 +48,7 @@ inductive_models = {
 deep_models = {
     "TCCM": "FMAD.FlowMatchingAD", # Our method (MLP-based)
     "TCCMXGBoost": "FMAD.FlowMatchingXGBoost", # Our method (XGBoost-based)
+    "MultiTargetTCCM":  "FMAD.MultiTargetAD", # Our method (KMeans-based)
     "VAE": "pyod.models.vae",
     "SO_GAAL": "pyod.models.so_gaal",
     "MO_GAAL": "pyod.models.mo_gaal",
@@ -250,6 +252,12 @@ if __name__ == "__main__":
         hyparam = determine_TCCM_XGBoost_hyperparameters(dataset_name)
         parameters.update({"n_features": X_train.shape[1]})
         parameters.update(hyparam)
+    elif mname == "MultiTargetTCCM":                          
+        from FMAD.functions import determine_FMAD_hyperparameters
+        hyparam = determine_FMAD_hyperparameters(dataset_name)
+        parameters.update({"n_features": X_train.shape[1]})
+        parameters.update(hyparam)
+        parameters.update({"k_method": "bic", "K_max": 10})  # sélection BIC par défaut 
 
     elif mname in additional_models:
         if mname == "MCM":
